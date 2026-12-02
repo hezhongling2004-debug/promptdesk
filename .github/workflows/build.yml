@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +19,7 @@ jobs:
   windows:
     runs-on: ${{ matrix.runner }}
     strategy:
+      fail-fast: false
       matrix:
         include:
           - arch: x64
@@ -29,14 +30,27 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       - uses: actions/setup-python@v5
         with:
           python-version: '3.14'
       - run: npm ci --prefix windows/build-tools --ignore-scripts
       - run: node --test windows/store.test.cjs windows/skills.test.cjs
       - run: python windows/build.py --arch ${{ matrix.arch }}
-      - name: Launch the extracted app on its native architecture
+      - name: Install the real Codex and DeepSeek Harness runtimes
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'promptdesk-runtimes'
+          npm install --prefix $tools --ignore-scripts --no-audit --no-fund @openai/codex@0.173.0 @deepseek-ai/dsh@0.2.2-rc.5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $modules = Join-Path $tools 'node_modules'
+          $codex = Get-ChildItem (Join-Path $modules '@openai') -Recurse -Filter codex.exe |
+            Select-Object -First 1 -ExpandProperty FullName
+          $harness = Join-Path $modules '@deepseek-ai/dsh/lib/bin.js'
+          if (!$codex -or !(Test-Path -LiteralPath $harness)) { throw 'Target runtime missing' }
+          "PROMPTDESK_VERIFY_CODEX_BIN=$codex" >> $env:GITHUB_ENV
+          "PROMPTDESK_VERIFY_HARNESS_CLI=$harness" >> $env:GITHUB_ENV
+      - name: Launch the extracted app and invoke its skills in both target runtimes
         shell: pwsh
         run: |
           $archive = Get-Item dist/*Windows-${{ matrix.arch }}-PREVIEW.zip
