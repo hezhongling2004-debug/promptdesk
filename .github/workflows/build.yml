@@ -16,3 +16,34 @@ jobs:
         with:
           name: PromptDesk-macOS-universal-preview
           path: dist/*PREVIEW*
+  windows:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: npm ci --prefix windows/build-tools --ignore-scripts
+      - run: node --test windows/store.test.cjs windows/skills.test.cjs
+      - run: python windows/build.py --arch ${{ matrix.arch }}
+      - name: Launch the extracted app on its native architecture
+        shell: pwsh
+        run: |
+          $archive = Get-Item dist/*Windows-${{ matrix.arch }}-PREVIEW.zip
+          $preview = Join-Path $env:RUNNER_TEMP 'PromptDesk 验收'
+          Expand-Archive -LiteralPath $archive.FullName -DestinationPath $preview
+          node windows/smoke.mjs (Join-Path $preview 'PromptDesk\PromptDesk.exe')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PromptDesk-Windows-${{ matrix.arch }}-preview
+          path: dist/*Windows-${{ matrix.arch }}-PREVIEW.zip*

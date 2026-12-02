@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>提示词工作台</title>
+  <link rel="icon" href="../../Assets/AppIcon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="workspace">
+    <aside class="sidebar" id="sidebar" aria-label="工作区导航">
+      <div class="brand"><img src="../../Assets/AppIcon.png" alt="" width="34" height="34"><strong>提示词工作台</strong></div>
+      <nav id="views" aria-label="资料库"></nav>
+      <div class="category-heading"><h2>分类</h2><span class="grab-hint" title="长按拖动，或选中分类后按 Alt + ↑ / ↓ 调整顺序">拖动排序</span></div>
+      <nav id="categories" aria-label="提示词分类"></nav>
+      <div class="side-actions">
+        <button id="new-prompt" class="primary">＋ 新增提示词</button>
+        <button id="bulk-import">批量导入到工具</button>
+        <button id="backups">资料与备份</button>
+      </div>
+    </aside>
+    <section class="library" aria-labelledby="list-title">
+      <header class="list-header">
+        <div class="heading-line">
+          <button id="nav-toggle" aria-label="展开导航" aria-controls="sidebar" aria-expanded="false">☰</button>
+          <h1 id="list-title">全部提示词</h1>
+          <span id="list-count" class="number"></span>
+        </div>
+        <div class="list-meta"><span id="list-sort"></span><button class="link-button" id="usage">调用统计</button><button class="link-button" id="import-workflow" hidden>导入文件夹</button></div>
+        <label class="search"><span class="magnifier" aria-hidden="true"></span><input id="query" type="search" aria-label="搜索提示词" placeholder="搜索标题或正文"><kbd>Ctrl K</kbd></label>
+        <p id="storage-warning" class="feedback error" role="alert" hidden></p>
+      </header>
+      <div id="list" aria-label="条目列表"></div>
+    </section>
+    <section class="detail" id="detail" aria-label="详情"></section>
+  </main>
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <div class="dialog-shell">
+      <header class="dialog-header"><h2 id="sheet-title"></h2><button class="icon-button" id="close-sheet" aria-label="关闭弹窗">×</button></header>
+      <div class="dialog-body" id="sheet-body"></div>
+      <p class="feedback" role="status" id="sheet-status" hidden></p>
+    </div>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <div class="dialog-shell"><h2 id="confirm-title"></h2><p id="confirm-message"></p>
+      <div class="dialog-actions"><button id="confirm-cancel" autofocus>取消</button><button id="confirm-accept" class="danger">确认删除</button></div>
+    </div>
+  </dialog>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

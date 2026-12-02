@@ -1,8 +1,20 @@
 # 提示词工作台
 
-macOS 本地提示词库：分类拖动、收藏、复制、Markdown 预览，以及导入和管理 Codex、豆包工作、DeepSeek Harness 的本地技能。无需浏览器、账号或 AI API Key。
+在 macOS 和 Windows 桌面离线管理提示词与工作流技能，支持分类排序、收藏、复制和 Markdown 预览。可导入本机 Codex、DeepSeek Harness，macOS 另支持兼容版本的豆包工作。
 
 ## 下载与安装
+
+### Windows
+
+Windows 预览包有 x64 和 ARM64 两版。Intel、AMD 电脑选 x64，使用骁龙等 ARM 处理器的电脑选 ARM64。可在 Windows 的“设置 → 系统 → 系统信息 → 系统类型”查看。将整个 ZIP **全部解压**，双击里面的 **PromptDesk.exe**。运行时已经随包提供。应用窗口、任务栏和系统托盘使用工作台的蛛网图标。关闭窗口后可从托盘重新打开，也可在托盘菜单中直接复制收藏的提示词或退出。
+
+Windows 包适配当前用户的原生 Codex 和 DeepSeek Harness。Codex 默认写入用户目录下的 .agents/skills，Harness 写入 .dsh/skills。自定义目录时可分别指定环境变量 PROMPTDESK_CODEX_SKILLS（技能目录的绝对路径）或 DSH_HOME（Harness 主目录的绝对路径），再重启工作台。部分 Harness 版本也会发现 .agents/skills 中的技能，管理弹窗显示各目录中由工作台直接安装的副本。WSL 有独立的 Linux 用户目录。目标工具会自行决定何时重新加载本地文件。[Codex 技能目录](https://learn.chatgpt.com/docs/build-skills) · [Harness 技能发现](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/skill/skill-filesystem/src/index.ts)
+
+从 Mac 迁移时，在两端的“资料与备份”菜单导出、导入提示词 JSON，保留标题、正文、分类和收藏。工作流请另外复制含 SKILL.md 的完整文件夹，在 Windows 端导入并安装。包内附有 Examples/meeting-brief。Windows 工作台数据保存在 %APPDATA%\PromptDesk。仅针对 macOS 编写的技能脚本仍需要 Windows 可用的实现和依赖。
+
+Windows 的预览 ZIP 可在本地 dist 目录或对应 GitHub Actions 构建的 Artifacts 中取得。当前 EXE 未签名，首次打开可能遇到 SmartScreen 提醒。[Windows 版使用说明](windows/使用说明.txt)
+
+### macOS
 
 前往本仓库的 [Releases 下载应用测试包](../../releases)，选择名字含 `macOS-universal-PREVIEW` 的 ZIP；GitHub 自动生成的 Source code 是源码，不是可双击运行的应用。
 
@@ -60,6 +72,17 @@ Codex 和 Harness 统计可核验的本地技能加载，同一软件、同一�
 JSON 导出只包含提示词。备份全部资料时退出工作台后复制整个目录。删除应用不等于卸载已导入技能：请先在工作台移除需要卸载的技能。
 
 ## 从源码构建
+
+Windows ZIP 可在 Windows、macOS 或 Linux 上构建。构建机需要 Node.js 22.12+ 及 Python 3.9+。在仓库根目录执行以下命令，打包工具会校验官方 Electron 运行时的 SHA256、EXE 架构与图标资源，并检查 ZIP 完整性。Windows CI 为 x64 和 ARM64 分别配置了原生运行器，测试会解压 ZIP 并启动其中的应用。
+
+~~~sh
+npm ci --prefix windows/build-tools --ignore-scripts
+node --test windows/store.test.cjs windows/skills.test.cjs
+python windows/build.py --arch x64
+python windows/build.py --arch arm64
+~~~
+
+### macOS 源码构建
 
 开发环境：Mac、Xcode Command Line Tools、Python 3、Node.js、zstd（后两者用于测试）。
 

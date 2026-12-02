@@ -1,0 +1,19 @@
+提示词工作台 · Windows 预览版
+
+首次打开
+在资源管理器里右键 ZIP，选择“全部解压”，再双击 PromptDesk.exe。请将 EXE、resources 和同级运行文件放在一起。核心功能可以离线使用，运行环境已经随包提供。本预览版尚未签名，Windows 首次运行可能显示 SmartScreen 提醒。
+
+整理提示词
+点击“新增提示词”，填写标题、分类和正文。详情支持 Markdown 预览和一键复制。关闭窗口后可以点击系统托盘的蛛网图标重新打开；要结束程序，请右键图标选择“退出工作台”。
+
+从 Mac 迁移
+在 Mac 工作台的“资料与备份”中导出提示词 JSON，在 Windows 的同一菜单导入，即可合并提示词并保留收藏。JSON 仅包含提示词。多文件工作流请在 Mac 上复制技能文件夹，在 Windows 的“工作流技能”中导入，再选择要安装的工具。脚本和资源会随技能一起复制；仅针对 macOS 编写的脚本需要其作者另行适配 Windows。
+
+使用工作流
+包内 Examples/meeting-brief 可以用来试用。在“工作流技能”中导入此文件夹并安装。打开本机 Codex，在新对话中输入 $meeting-brief；在 DeepSeek Harness 中输入 /meeting-brief。你也可以在工作台中重命名技能、复制调用名，或移除已安装的副本。
+
+本地资料
+工作台资料在 %APPDATA%\PromptDesk。完整备份时先从托盘退出，再复制整个资料目录。Windows 原生 Codex 的默认安装位置为 %USERPROFILE%\.agents\skills，Harness 为 %USERPROFILE%\.dsh\skills。工作台管理这里写入的副本，使用 WSL 的独立 Linux 账号时请在对应环境另行安装。Windows 版适配 Codex 和 DeepSeek Harness。
+
+可选调用统计
+安装 Python 3 后，工作台可以读取工具留下的本地技能调用记录。Harness 的压缩记录需要 Python 3.14 自带的 zstd 或单独可执行的 zstd。工具未记录的调用可能无法计入。

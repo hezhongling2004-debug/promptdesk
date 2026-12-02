@@ -2,6 +2,7 @@
 No prompts, tool output, conversation text, network requests or copy counters.
 """
 import ast
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -58,6 +59,11 @@ class Scanner:
             return None
         return self.names.get(value) or self.names.get(value.lower())
 
+    def skill_root(self, tool):
+        if tool == 'Codex':
+            return Path(os.environ.get('CODEX_HOME', self.home / '.codex')) / 'skills'
+        return Path(os.environ.get('DSH_HOME', self.home / '.dsh')) / 'skills'
+
     def skill_path(self, value, tool, cwd=''):
         if not isinstance(value, str):
             return None
@@ -69,8 +75,7 @@ class Scanner:
         if path.name != 'SKILL.md':
             return None
         ident = self.names.get(path.parent.name.lower())
-        root = Path(os.environ.get('CODEX_HOME', str(self.home / '.codex'))) if tool == 'Codex' else Path(os.environ.get('DSH_HOME', str(self.home / '.dsh')))
-        return ident if path.parent.parent == root / 'skills' else None
+        return ident if path.parent.parent == self.skill_root(tool) else None
 
     def shell_reads(self, command, tool, cwd):
         found = set()
@@ -222,17 +227,28 @@ class Scanner:
 
     def scan_file(self, path, adapter, compressed=False):
         stat = path.stat()
+        inode = stat.st_ino
+        if inode > 2**63 - 1:
+            # Some Windows filesystems return a 128-bit file identifier.
+            digest = hashlib.blake2b(str(inode).encode('ascii'), digest_size=8).digest()
+            inode = int.from_bytes(digest, 'little', signed=True)
         old = self.db.execute('SELECT inode,offset,size,mtime,state FROM cursors WHERE path=?', (str(path),)).fetchone()
-        if old and old[0] == stat.st_ino and old[2] == stat.st_size and old[3] == stat.st_mtime_ns:
+        if old and old[0] == inode and old[2] == stat.st_size and old[3] == stat.st_mtime_ns:
             return
-        state = json.loads(old[4]) if old and old[0] == stat.st_ino and old[1] <= stat.st_size and not compressed else {}
+        state = json.loads(old[4]) if old and old[0] == inode and old[1] <= stat.st_size and not compressed else {}
         offset = old[1] if state else 0
         if compressed:
-            zstd = shutil.which('zstd') or next((p for p in ('/opt/homebrew/bin/zstd', '/usr/local/bin/zstd') if Path(p).exists()), None)
-            if not zstd:
-                raise RuntimeError('缺少 zstd 解压工具')
-            process = subprocess.Popen([zstd, '-dc', str(path)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            stream = process.stdout
+            process = None
+            try:
+                from compression import zstd
+            except ImportError:
+                executable = shutil.which('zstd') or next((p for p in ('/opt/homebrew/bin/zstd', '/usr/local/bin/zstd') if Path(p).exists()), None)
+                if not executable:
+                    raise RuntimeError('缺少 zstd 解压工具')
+                process = subprocess.Popen([executable, '-dc', str(path)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                stream = process.stdout
+            else:
+                stream = zstd.open(path, 'rb')
         else:
             stream = path.open('rb')
             stream.seek(offset)
@@ -250,11 +266,11 @@ class Scanner:
                 adapter(record, state, session)
         finally:
             stream.close()
-            if compressed:
-                process.wait(timeout=10)
+            if compressed and process is not None and process.wait(timeout=10):
+                raise RuntimeError('无法读取压缩记录')
         if compressed:
             offset = 0
-        self.db.execute('INSERT OR REPLACE INTO cursors VALUES (?,?,?,?,?,?)', (str(path), stat.st_ino, offset, stat.st_size, stat.st_mtime_ns, json.dumps(state)))
+        self.db.execute('INSERT OR REPLACE INTO cursors VALUES (?,?,?,?,?,?)', (str(path), inode, offset, stat.st_size, stat.st_mtime_ns, json.dumps(state)))
 
     def run(self):
         roots = {
@@ -264,7 +280,7 @@ class Scanner:
         # Owned prompts did not exist before their first installed skill directory.
         births = []
         for tool in roots:
-            base = roots[tool][0].parent / 'skills'
+            base = self.skill_root(tool)
             for ident in self.prompts:
                 p = base / ('promptdesk-' + ident)
                 if p.exists():
