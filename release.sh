@@ -15,8 +15,6 @@ node --test importer/word.test.mjs
 APP='build/提示词工作台.app'
 VERSION="$(node -p 'require("./windows/package.json").version')"
 node importer/make-fixtures.mjs build/import-fixtures
-printf '%s\n' '{\rtf1\ansi PromptDesk legacy Word}' > build/import-fixtures/legacy.rtf
-textutil -convert doc -output build/import-fixtures/legacy.doc build/import-fixtures/legacy.rtf
 "$APP/Contents/MacOS/PromptDesk" --test-imports "$PWD/build/import-fixtures"
 mkdir -p dist
 if [[ "$MODE" == --release ]]; then

@@ -1,5 +1,5 @@
 import { zipSync, strToU8 } from 'fflate';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const w = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -37,7 +37,9 @@ export function importFixtures(dir) {
   mkdirSync(dir, { recursive: true });
   const word = path.join(dir, '中文 提示词.docx');
   const skill = path.join(dir, '中文 技能.md');
+  const legacy = path.join(dir, '旧版 提示词.doc');
   writeFileSync(word, wordFixture());
   writeFileSync(skill, '\uFEFF---\r\nname: standalone-skill\r\ndescription: 验证单文件技能\r\n---\r\n\r\n保留单文件技能正文。\r\n');
-  return { word, skill };
+  copyFileSync(new URL('legacy-fixture.doc', import.meta.url), legacy);
+  return { word, legacy, skill };
 }

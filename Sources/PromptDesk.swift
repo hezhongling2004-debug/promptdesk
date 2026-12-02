@@ -530,7 +530,7 @@ extension AppDelegate: NSMenuDelegate {
         defer { try? FileManager.default.removeItem(at: run) }
         let file = fixtures.appendingPathComponent("中文 提示词.docx")
         let body = try DocumentImport.word(file)
-        let legacy = try DocumentImport.word(fixtures.appendingPathComponent("legacy.doc"))
+        let legacy = try DocumentImport.word(fixtures.appendingPathComponent("旧版 提示词.doc"))
         precondition(legacy.contains("PromptDesk legacy Word"))
         precondition(body.contains("# 项目说明") && body.contains("**中文重点"))
         precondition(body.contains("- 第一条") && body.contains("| 验收 | 小李 |"))

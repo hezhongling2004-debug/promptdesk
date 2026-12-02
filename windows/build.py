@@ -84,6 +84,7 @@ def build(arch, archive):
         for file in ("AppIcon.png", "usage-scan.py"):
             shutil.copyfile(ROOT / "Assets" / file, app / "Assets" / file)
         shutil.copyfile(ROOT / "build/word-reader.cjs", app / "Assets/word-reader.cjs")
+        shutil.copyfile(ROOT / "build/legacy-word-reader.cjs", app / "Assets/legacy-word-reader.cjs")
         shutil.copyfile(ROOT / "build/word-reader-licenses.txt", stage / "LICENSE-WordReader.txt")
         shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE-PromptDesk.txt")
         shutil.copyfile(WINDOWS / "使用说明.txt", stage / "使用说明.txt")
