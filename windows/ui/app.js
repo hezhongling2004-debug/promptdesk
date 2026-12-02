@@ -537,7 +537,7 @@ async function openTargets(kind, item) {
   }
   const controls = el('div', null, 'dialog-actions');
   controls.append(button('刷新状态', () => openTargets(kind, item)), button('完成', closeSheet, 'primary'));
-  body.append(el('p', '这里显示工作台直接安装的副本。部分 Harness 版本也能读取 Codex 的共享目录。保存修改后会同步更新已导入的技能。在目标工具中新建对话，即可调用。', 'small'), controls);
+  body.append(el('p', '这里显示工作台直接安装的副本。在目标工具中新建对话即可调用。如果 Harness 仍加载旧内容，请检查项目 .agents/skills 中是否有同名技能。', 'small'), controls);
 }
 
 function importWorkflows() {

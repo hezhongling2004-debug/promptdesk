@@ -17,12 +17,14 @@ assert.ok(exe, '需要 PromptDesk.exe 的路径，或 Electron 及应用目录')
 const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'PromptDesk-验收 '));
 const profile = path.join(root, '用户资料');
 const cwd = path.join(root, '工作区 示例');
+const harnessCwd = path.join(root, 'Harness 工作区');
 const codex = path.join(cwd, '.agents', 'skills');
 const harness = path.join(root, 'Harness');
 const harnessSkills = path.join(harness, 'skills');
 const env = { ...process.env, PROMPTDESK_CODEX_SKILLS: codex, DSH_HOME: harness, CODEX_HOME: path.join(root, 'logs') };
 fs.mkdirSync(profile);
 fs.mkdirSync(cwd);
+fs.mkdirSync(harnessCwd);
 const bodyMarker = 'PromptDesk-验收-' + randomUUID();
 const fixture = path.join(root, '技能源');
 fs.mkdirSync(fixture);
@@ -80,7 +82,8 @@ async function verifyClientCalls(name, title, marker) {
   }
   if (env.PROMPTDESK_VERIFY_HARNESS_CLI) {
     const { verifyHarness } = await import('./verify-harness.mjs');
-    await verifyHarness({ cwd, name, skillPath: path.join(harnessSkills, name, 'SKILL.md'), env, bodyMarker: marker });
+    // Harness can also read a project's .agents/skills. Verify its own installed copy.
+    await verifyHarness({ cwd: harnessCwd, name, skillPath: path.join(harnessSkills, name, 'SKILL.md'), env, bodyMarker: marker });
   }
 }
 
