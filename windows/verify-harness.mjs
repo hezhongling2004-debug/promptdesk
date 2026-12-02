@@ -6,11 +6,26 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
+const answer = 'PromptDesk runtime OK';
+
+function messagesStream(res, request) {
+  for (const event of [
+    { type: 'message_start', message: { id: 'msg-promptdesk-test', type: 'message', role: 'assistant',
+      model: request.model, content: [], usage: { input_tokens: 1, output_tokens: 0 } } },
+    { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: answer } },
+    { type: 'content_block_stop', index: 0 },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } },
+    { type: 'message_stop' }
+  ]) res.write('event: ' + event.type + '\ndata: ' + JSON.stringify(event) + '\n\n');
+  res.end();
+}
 
 function fakeModel(requests) {
   return http.createServer(async (req, res) => {
     try {
-      if (req.method !== 'POST' || !req.url?.endsWith('/chat/completions')) {
+      const messages = req.url?.endsWith('/messages');
+      if (req.method !== 'POST' || !(messages || req.url?.endsWith('/chat/completions'))) {
         res.writeHead(404).end();
         return;
       }
@@ -18,10 +33,14 @@ function fakeModel(requests) {
       for await (const chunk of req) chunks.push(chunk);
       const request = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       requests.push(request);
-      const chunk = { id: 'chatcmpl-promptdesk-test', object: 'chat.completion.chunk', created: 1, model: request.model };
       res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8' });
+      if (messages) {
+        messagesStream(res, request);
+        return;
+      }
+      const chunk = { id: 'chatcmpl-promptdesk-test', object: 'chat.completion.chunk', created: 1, model: request.model };
       for (const choice of [
-        { index: 0, delta: { role: 'assistant', content: 'PromptDesk runtime OK' }, finish_reason: null },
+        { index: 0, delta: { role: 'assistant', content: answer }, finish_reason: null },
         { index: 0, delta: {}, finish_reason: 'stop' }
       ]) res.write('data: ' + JSON.stringify({ ...chunk, choices: [choice] }) + '\n\n');
       res.end('data: [DONE]\n\n');
@@ -63,7 +82,8 @@ export async function verifyHarness({ cwd, name, skillPath, bodyMarker, env = pr
     });
     assert.match(stdout, /PromptDesk runtime OK/);
     const contexts = requests.flatMap(request => request.messages || [])
-      .map(message => typeof message.content === 'string' ? message.content : JSON.stringify(message.content));
+      .flatMap(message => typeof message.content === 'string' ? [message.content] :
+        (message.content || []).filter(block => block.type === 'text').map(block => block.text));
     const body = contexts.find(content => content?.includes('<skill_content name="' + name + '">'));
     assert.ok(body?.includes(bodyMarker), 'Harness did not load the installed SKILL.md in its model-facing invocation.');
     const installedDir = path.dirname(skillFile).replaceAll('\\', '/').toLowerCase();
