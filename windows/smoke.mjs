@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { importFixtures } from '../importer/fixtures.mjs';
 
 const require = createRequire(import.meta.url);
 const { createSkillService } = require('./skills.cjs');
@@ -27,6 +28,7 @@ fs.mkdirSync(cwd);
 fs.mkdirSync(harnessCwd);
 const bodyMarker = 'PromptDesk-验收-' + randomUUID();
 const fixture = path.join(root, '技能源');
+const files = importFixtures(path.join(root, '文件导入'));
 fs.mkdirSync(fixture);
 fs.mkdirSync(path.join(fixture, 'assets'));
 fs.writeFileSync(path.join(fixture, 'assets', 'template.md'), '# 输出模板\n');
@@ -58,19 +60,30 @@ async function until(get, label) {
   }
   throw new Error(label + ' 等待超时\n' + errors);
 }
-async function evaluate(fn, ...args) {
+function command(method, params = {}) {
   const id = ++next;
-  const expression = '(' + fn.toString() + ')(...' + JSON.stringify(args) + ')';
   const response = new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('页面执行超时')), 15_000);
     pending.set(id, msg => {
       clearTimeout(timeout);
       if (msg.error || msg.result.exceptionDetails) reject(new Error(JSON.stringify(msg)));
-      else resolve(msg.result.result.value);
+      else resolve(msg.result);
     });
   });
-  ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise: true } }));
+  ws.send(JSON.stringify({ id, method, params }));
   return response;
+}
+
+async function evaluate(fn, ...args) {
+  const expression = '(' + fn.toString() + ')(...' + JSON.stringify(args) + ')';
+  return (await command('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+}
+
+async function selectFile(selector, file) {
+  const { root: document } = await command('DOM.getDocument');
+  const { nodeId } = await command('DOM.querySelector', { nodeId: document.nodeId, selector });
+  assert.ok(nodeId, '找不到文件选择入口');
+  await command('DOM.setFileInputFiles', { nodeId, files: [file] });
 }
 
 async function verifyClientCalls(name, title, marker) {
@@ -116,6 +129,19 @@ try {
   await until(() => evaluate(() => document.getElementById('list')?.childElementCount > 0), '提示词列表');
   assert.equal(await evaluate(() => typeof window.require), 'undefined');
   assert.ok(await evaluate(() => document.getElementById('detail').textContent.includes('你的提示词，随手可用')));
+  await selectFile('#word-file', files.word);
+  const word = await until(() => evaluate(async () => (await window.desk.state()).prompts.find(p => p.title === '中文 提示词')), 'Word 提示词');
+  assert.match(word.body, /# 项目说明/);
+  assert.match(word.body, /\| 验收 \| 小李 \|/);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(profile, 'prompts.json'), 'utf8')).some(p => p.id === word.id && p.body === word.body));
+  await until(() => evaluate(() => !document.body.hasAttribute('aria-busy')), 'Word 导入完成');
+  await selectFile('#skill-file', files.skill);
+  const solo = await until(() => evaluate(async () => (await window.desk.state()).workflows.find(p => p.name === 'standalone-skill')), '单文件 Markdown 技能');
+  assert.deepEqual(solo.files, ['SKILL.md']);
+  await evaluate(id => window.desk.install('workflow', id, 'codex'), solo.id);
+  assert.match(fs.readFileSync(path.join(codex, 'standalone-skill/SKILL.md'), 'utf8'), /保留单文件技能正文/);
+  await evaluate(id => window.desk.deleteWorkflow(id), solo.id);
+  console.log('Word 文件已转换并持久化为 Markdown 提示词，独立 .md 技能已导入并安装。');
   const id = randomUUID();
   const promptMarker = 'PromptDesk-提示词-' + randomUUID();
   await evaluate(async (id, marker) => {

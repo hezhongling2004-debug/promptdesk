@@ -232,7 +232,7 @@ struct WorkflowPackageLibrary {
     }
 
     @discardableResult
-    func store(_ candidate: WorkflowPackage, replace: Bool = false) throws -> WorkflowPackage {
+    func store(_ candidate: WorkflowPackage, replace: Bool = false, standalone: Bool = false) throws -> WorkflowPackage {
         let source = try validateSource(candidate.directory)
         let effective = applying(try overrides(), to: source)
         guard effective.name == candidate.name, effective.displayName == candidate.displayName else {
@@ -252,6 +252,14 @@ struct WorkflowPackageLibrary {
             }
             guard target.resolvingSymlinksInPath().standardizedFileURL.pathComponents != sourceURL.pathComponents else {
                 return try WorkflowPackage.inspect(target)
+            }
+            if standalone {
+                let top = try fm.contentsOfDirectory(atPath: target.path)
+                let agents = target.appendingPathComponent("agents")
+                let extraUI = top.contains("agents") && (try? fm.contentsOfDirectory(atPath: agents.path).allSatisfy { $0 == "openai.yaml" }) != true
+                guard top.allSatisfy({ ["SKILL.md", "agents"].contains($0) }), !extraUI else {
+                    throw workflowError("库内同名技能包含其他文件，请导入完整文件夹来更新。")
+                }
             }
         }
         let staged = root.appendingPathComponent(".import-" + UUID().uuidString)

@@ -1,7 +1,7 @@
 {
   "name": "promptdesk",
   "productName": "PromptDesk",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "本地提示词与工作流技能工作台",
   "license": "MIT",
   "main": "main.cjs"

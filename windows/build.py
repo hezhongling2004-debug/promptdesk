@@ -53,6 +53,7 @@ def runtime_zip(arch, override):
 def build(arch, archive):
     manifest = json.loads((WINDOWS / "package.json").read_text(encoding="utf-8"))
     version = manifest["version"]
+    subprocess.run(["node", str(ROOT / "importer/build.mjs")], check=True)
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     name = f"PromptDesk-{version}-Windows-{arch}-PREVIEW.zip"
@@ -76,12 +77,14 @@ def build(arch, archive):
         (app / "Assets").mkdir()
         manifest["main"] = "windows/main.cjs"
         (app / "package.json").write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-        for file in ("main.cjs", "preload.cjs", "skills.cjs", "store.cjs", "usage-scan-win.py"):
+        for file in ("main.cjs", "preload.cjs", "skills.cjs", "store.cjs", "usage-scan-win.py", "document-import.cjs"):
             shutil.copyfile(WINDOWS / file, app / "windows" / file)
         for file in ("index.html", "app.js", "style.css"):
             shutil.copyfile(WINDOWS / "ui" / file, app / "windows/ui" / file)
         for file in ("AppIcon.png", "usage-scan.py"):
             shutil.copyfile(ROOT / "Assets" / file, app / "Assets" / file)
+        shutil.copyfile(ROOT / "build/word-reader.cjs", app / "Assets/word-reader.cjs")
+        shutil.copyfile(ROOT / "build/word-reader-licenses.txt", stage / "LICENSE-WordReader.txt")
         shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE-PromptDesk.txt")
         shutil.copyfile(WINDOWS / "使用说明.txt", stage / "使用说明.txt")
         shutil.copytree(ROOT / "Examples/meeting-brief", stage / "Examples/meeting-brief")

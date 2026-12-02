@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   macos:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,7 +15,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PromptDesk-macOS-universal-preview
-          path: dist/*PREVIEW*
+          path: dist/*macOS*PREVIEW*
   windows:
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -35,6 +35,8 @@ jobs:
         with:
           python-version: '3.14'
       - run: npm ci --prefix windows/build-tools --ignore-scripts
+      - run: npm ci --prefix importer --ignore-scripts
+      - run: npm test --prefix importer
       - run: node --test windows/store.test.cjs windows/skills.test.cjs
       - run: python windows/build.py --arch ${{ matrix.arch }}
       - name: Install the real Codex and DeepSeek Harness runtimes

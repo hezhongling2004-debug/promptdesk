@@ -217,6 +217,7 @@ function renderList() {
   setText($('list-sort'), isWorkflow ? '本地技能文件夹' : view === 'all' && showCounts ? '按已记录调用次数排序' : '提示词列表');
   $('usage').hidden = isWorkflow;
   $('import-workflow').hidden = !isWorkflow;
+  $('import-skill-file').hidden = !isWorkflow;
   $('query').placeholder = isWorkflow ? '搜索名称、调用名或说明' : '搜索标题、正文或工具';
   $('query').setAttribute('aria-label', $('query').placeholder);
   const items = filteredItems();
@@ -313,7 +314,7 @@ function renderDetail() {
     const welcome = el('div', null, 'welcome');
     welcome.append(logo(54));
     if (kind === 'workflow') {
-      welcome.append(el('h2', '工作流技能'), el('p', '选择含 SKILL.md 的技能文件夹，或选择包含多个技能的上一级文件夹。'), button('导入技能文件夹', importWorkflows));
+      welcome.append(el('h2', '工作流技能'), el('p', '选择 .md 技能文件、技能文件夹，或包含多个技能的上一级目录。'), button('导入 .md 技能', () => $('skill-file').click()), button('导入技能文件夹', importWorkflows));
     } else {
       const create = button('写一条提示词', () => editPrompt());
       create.disabled = !!data.readOnly;
@@ -540,15 +541,15 @@ async function openTargets(kind, item) {
   body.append(el('p', '这里显示工作台直接安装的副本。在目标工具中新建对话即可调用。如果 Harness 仍加载旧内容，请检查项目 .agents/skills 中是否有同名技能。', 'small'), controls);
 }
 
-function importWorkflows() {
-  run(() => desk.importWorkflow(), {
+function importWorkflows(file) {
+  run(() => file instanceof File ? desk.importSkillFile(file) : desk.importWorkflow(), {
     beforeReload: () => { view = 'workflows'; $('query').value = ''; },
     after: result => {
       const id = result?.ids?.[0] || result?.id || result?.items?.[0]?.id;
       if (id && data.workflows.some(item => item.id === id)) choose(id);
       else if (!selected && data.workflows.length === 1) choose(data.workflows[0].id);
       toggleSidebar(false);
-    }, success: '技能文件夹已导入工作台。'
+    }, success: '工作流技能已导入。'
   });
 }
 
@@ -567,9 +568,10 @@ function showBulk() {
 function showBackup() {
   const body = openSheet('资料与备份');
   const actions = el('div', null, 'stack');
-  actions.append(button('导出提示词 JSON 备份…', () => run(() => desk.backup(), { reload: false, success: '提示词备份已导出。' })),
+  actions.append(button('导入 Word 为提示词…', () => $('word-file').click()),
+    button('导出提示词 JSON 备份…', () => run(() => desk.backup(), { reload: false, success: '提示词备份已导出。' })),
     button('导入提示词 JSON 备份…', () => run(() => desk.restore(), { after: closeSheet, success: '提示词备份已导入。' })));
-  body.append(el('p', 'JSON 备份可用于在 Windows 和 macOS 之间迁移提示词。工作流技能通过原技能文件夹单独导入。', 'muted'), actions);
+  body.append(el('p', 'Word 正文会转为 Markdown 并保存为新提示词。JSON 备份可用于在 Windows 和 macOS 之间迁移资料。', 'muted'), actions);
 }
 
 function showUsage() {
@@ -689,6 +691,22 @@ $('bulk-import').addEventListener('click', () => { toggleSidebar(false); showBul
 $('backups').addEventListener('click', () => { toggleSidebar(false); showBackup(); });
 $('usage').addEventListener('click', showUsage);
 $('import-workflow').addEventListener('click', importWorkflows);
+$('import-skill-file').addEventListener('click', () => $('skill-file').click());
+$('skill-file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (file) importWorkflows(file);
+});
+$('word-file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  run(() => desk.importWord(file), {
+    beforeReload: result => selectOnSave(result.id),
+    after: closeSheet,
+    success: '已导入 Word，并将正文转换为 Markdown。'
+  });
+});
 $('nav-toggle').addEventListener('click', () => toggleSidebar(true));
 document.addEventListener('pointerdown', event => {
   if ($('sidebar').classList.contains('open') && !event.target.closest('#sidebar,#nav-toggle')) toggleSidebar(false);

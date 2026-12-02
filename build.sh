@@ -2,6 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 APP="build/提示词工作台.app"
+VERSION="$(node -p 'require("./windows/package.json").version')"
+[[ -d importer/node_modules ]] || npm ci --prefix importer --ignore-scripts --no-audit --no-fund
+node importer/build.mjs
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Use the bundle icon, never a Finder custom-icon resource fork. Finder custom
 # icons can keep a different scale/cache from Dock and Stage Manager.
@@ -16,8 +19,8 @@ lipo -create build/PromptDesk-arm64 build/PromptDesk-x86_64 -output "$APP/Conten
 /usr/libexec/PlistBuddy -c 'Add :CFBundleName string 提示词工作台' "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string PromptDesk' "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Add :CFBundlePackageType string APPL' "$APP/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c 'Add :CFBundleShortVersionString string 1.6.1' "$APP/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c 'Add :CFBundleVersion string 1.6.1' "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $VERSION" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $VERSION" "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Add :NSPrincipalClass string NSApplication' "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Add :LSMinimumSystemVersion string 14.0' "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Add :NSHighResolutionCapable bool true' "$APP/Contents/Info.plist"
@@ -36,5 +39,7 @@ if [[ -f Assets/AppIcon.png ]]; then
 fi
 cp Assets/usage-scan.py "$APP/Contents/Resources/usage-scan.py"
 cp Assets/harness-labels.cjs "$APP/Contents/Resources/harness-labels.cjs"
+cp build/word-reader.cjs "$APP/Contents/Resources/word-reader.cjs"
+cp build/word-reader-licenses.txt "$APP/Contents/Resources/word-reader-licenses.txt"
 codesign --force --deep --sign - "$APP"
 "$APP/Contents/MacOS/PromptDesk" --self-test

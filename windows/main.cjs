@@ -5,6 +5,7 @@ const { pathToFileURL } = require('node:url');
 const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Tray } = require('electron');
 const { createStore } = require('./store.cjs');
 const { createSkillService } = require('./skills.cjs');
+const { wordPrompt } = require('./document-import.cjs');
 
 app.setName('PromptDesk');
 const profile = app.commandLine.getSwitchValue('user-data-dir');
@@ -107,6 +108,15 @@ function registerActions() {
       if (choice.canceled) return { canceled: true };
       const imported = skills.importWorkflow(choice.filePaths[0]);
       return { ids: imported.map(p => p.id), warnings: [] };
+    },
+    importSkillFile(file) {
+      if (typeof file !== 'string' || path.extname(file).toLowerCase() !== '.md') throw new Error('请选择 .md 技能文件。');
+      return { ids: skills.importWorkflow(file).map(item => item.id) };
+    },
+    async importWord(file) {
+      const saved = store.savePrompt(await wordPrompt(file));
+      updateTray();
+      return { id: saved.id };
     },
     renameWorkflow: (id, names) => skills.renameWorkflow(id, names),
     deleteWorkflow: id => skills.deleteWorkflow(id),

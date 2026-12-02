@@ -29,7 +29,7 @@
           <h1 id="list-title">全部提示词</h1>
           <span id="list-count" class="number"></span>
         </div>
-        <div class="list-meta"><span id="list-sort"></span><button class="link-button" id="usage">调用统计</button><button class="link-button" id="import-workflow" hidden>导入文件夹</button></div>
+        <div class="list-meta"><span id="list-sort"></span><button class="link-button" id="usage">调用统计</button><button class="link-button" id="import-skill-file" hidden>导入 .md</button><button class="link-button" id="import-workflow" hidden>导入文件夹</button></div>
         <label class="search"><span class="magnifier" aria-hidden="true"></span><input id="query" type="search" aria-label="搜索提示词" placeholder="搜索标题或正文"><kbd>Ctrl K</kbd></label>
         <p id="storage-warning" class="feedback error" role="alert" hidden></p>
       </header>
@@ -50,5 +50,7 @@
     </div>
   </dialog>
   <div id="notice" role="status" aria-live="polite" hidden></div>
+  <input id="skill-file" type="file" accept=".md" hidden>
+  <input id="word-file" type="file" accept=".docx,.doc" hidden>
 </body>
 </html>

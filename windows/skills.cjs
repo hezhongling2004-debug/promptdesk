@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { createHash, randomUUID } = require('node:crypto');
 const { TextDecoder } = require('node:util');
 
@@ -560,7 +561,17 @@ function createSkillService({ dataDir, codexRoot, harnessRoot, hasPrompt }) {
     fs.writeFileSync(path.join(stage, 'origin.json'), JSON.stringify({ name: origin, renamed }), { flag: 'wx' });
     return { stage, source: copy };
   }
-  function importWorkflow(folder) {
+  function importWorkflow(input) {
+    requireValue(typeof input === 'string' && path.isAbsolute(input), '请选择 .md 技能或技能文件夹。');
+    if (path.extname(input).toLowerCase() !== '.md' || !stat(input)?.isFile()) return importWorkflowFolders(input);
+    requireValue(plainParents(path.dirname(input)) && stat(input).size <= 4 * 1024 * 1024, '请选择 4 MB 以内的 .md 技能文件。');
+    const temp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'PromptDesk-skill-'));
+    try {
+      fs.copyFileSync(input, path.join(temp, 'SKILL.md'));
+      return importWorkflowFolders(temp, true);
+    } finally { fs.rmSync(temp, { recursive: true, force: true }); }
+  }
+  function importWorkflowFolders(folder, standalone = false) {
     requireValue(typeof folder === 'string' && path.isAbsolute(folder) && plainParents(folder), '请选择技能文件夹。');
     assertDisjoint(dataDir, folder);
     let sources = [folder];
@@ -579,6 +590,8 @@ function createSkillService({ dataDir, codexRoot, harnessRoot, hasPrompt }) {
         requireValue(!seen.has(raw.name), '多个技能具有同一调用名：' + raw.name);
         seen.add(raw.name);
         const prior = catalog.find(entry => entry.origin === raw.name);
+        requireValue(!standalone || !prior?.files.some(file => !['SKILL.md', 'agents/openai.yaml'].includes(file)),
+          '库内同名技能包含其他文件，请导入完整文件夹来更新。');
         requireValue(prior || !catalog.some(entry => entry.name === raw.name), '此调用名已分配给库内另一项技能。');
         const id = prior?.id || randomUUID();
         const staged = libraryStage(stages, source, raw.name, prior?.renamed || false);

@@ -1,5 +1,5 @@
 'use strict';
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const api = {};
 for (const name of [
@@ -14,4 +14,11 @@ api.onUsageUpdated = callback => {
   ipcRenderer.on('desk:usage-updated', listener);
   return () => ipcRenderer.removeListener('desk:usage-updated', listener);
 };
+for (const name of ['importSkillFile', 'importWord']) {
+  api[name] = file => {
+    const filename = webUtils.getPathForFile(file);
+    if (!filename) throw new Error('请选择磁盘上的文件。');
+    return ipcRenderer.invoke('desk:' + name, filename);
+  };
+}
 contextBridge.exposeInMainWorld('desk', api);

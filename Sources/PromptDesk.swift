@@ -72,6 +72,14 @@ final class Library: ObservableObject {
         }
         importRevision += 1
     }
+    @discardableResult
+    func addWordPrompt(title: String, markdown: String) throws -> Prompt {
+        guard writable else { throw DocumentImport.failure("提示词库处于只读保护状态。") }
+        let prompt = Prompt(title: title, category: "未分类", tool: "通用", body: markdown)
+        put(prompt)
+        guard items.contains(prompt) else { throw DocumentImport.failure(message) }
+        return prompt
+    }
     var removedRoot:URL { url.deletingLastPathComponent().appendingPathComponent("RemovedSkills") }
     func uninstall(_ p:Prompt, tools:[String], deleting:Bool=false) {
         guard writable else { message="资料处于只读保护状态，未移除技能。"; return }
@@ -223,6 +231,28 @@ struct Workbench: View {
     @State private var deleting: Prompt?
     @State private var importDetails: Prompt?
     @State private var showingWorkflows = false
+    @State private var importingWord = false
+    @State private var wordError: String?
+
+    @MainActor private func chooseWord() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = ["docx", "doc"].compactMap { UTType(filenameExtension: $0) }
+        panel.prompt = "导入"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        importingWord = true
+        Task {
+            defer { importingWord = false }
+            do {
+                let markdown = try await Task.detached { try DocumentImport.word(url) }.value
+                let title = url.deletingPathExtension().lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
+                let prompt = try library.addWordPrompt(title: title.isEmpty ? "Word 提示词" : title, markdown: markdown)
+                category = "全部提示词"
+                query = ""
+                selection = prompt.id
+                library.message = "已导入 Word，并将正文转换为 Markdown。"
+            } catch { wordError = error.localizedDescription }
+        }
+    }
     var categories: [String] { library.categories }
     var filtered: [Prompt] {
         let result=library.items.filter { p in
@@ -284,6 +314,7 @@ struct Workbench: View {
                     Button("导入到全部工具") { library.installSkills(library.items,tools:ImportStatus.tools) }
                 }
                 Menu("资料与备份") {
+                    Button("导入 Word 为提示词…") { chooseWord() }.disabled(importingWord)
                     Button("导入 JSON 备份…") { library.importFile() }
                     Button("导出 JSON 备份…") { library.exportFile() }
                     Button("调用统计…") { usagePrompt=nil; showUsage=true; usage.refresh(library.items) }
@@ -350,6 +381,9 @@ struct Workbench: View {
             }
             .sheet(item:$editing) { p in Editor(library:library,draft:p,saved:{ id in category = "全部提示词"; query = ""; selection = id }) }
             .sheet(item:$importDetails) { p in ImportDetails(library:library,prompt:p) }
+            .alert("无法导入 Word", isPresented: Binding(get: { wordError != nil }, set: { if !$0 { wordError = nil } })) {
+                Button("确定") { wordError = nil }
+            } message: { Text(wordError ?? "") }
             .sheet(isPresented:$showUsage) { UsageDetails(usage:usage,library:library,prompt:usagePrompt) }
             .onReceive(NotificationCenter.default.publisher(for:NSApplication.didBecomeActiveNotification)) { _ in library.importRevision += 1; usage.refresh(library.items) }
             .alert("删除这条提示词？",isPresented:Binding(get:{deleting != nil},set:{if !$0 {deleting=nil}})) {
@@ -406,6 +440,11 @@ extension AppDelegate: NSMenuDelegate {
 
 @main enum Main {
     static func main() {
+        if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--test-imports" {
+            do { try testImports(URL(fileURLWithPath: CommandLine.arguments[2])) }
+            catch { fatalError("文件导入验收失败 \((error as NSError).localizedDescription)") }
+            return
+        }
         if CommandLine.arguments.contains("--self-test") {
             let dir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             let url=dir.appendingPathComponent("prompts.json"); let a=Library(url:url)
@@ -484,5 +523,33 @@ extension AppDelegate: NSMenuDelegate {
             let library=Library(); library.installSkills(library.items,tools:["DeepSeek Harness","Codex","豆包工作"]); print(library.message); return
         }
         let app=NSApplication.shared; let delegate=AppDelegate(); app.delegate=delegate; app.run()
+    }
+
+    private static func testImports(_ fixtures: URL) throws {
+        let run = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: run) }
+        let file = fixtures.appendingPathComponent("中文 提示词.docx")
+        let body = try DocumentImport.word(file)
+        let legacy = try DocumentImport.word(fixtures.appendingPathComponent("legacy.doc"))
+        precondition(legacy.contains("PromptDesk legacy Word"))
+        precondition(body.contains("# 项目说明") && body.contains("**中文重点"))
+        precondition(body.contains("- 第一条") && body.contains("| 验收 | 小李 |"))
+        let storage = run.appendingPathComponent("prompts.json")
+        let library = Library(url: storage)
+        let prompt = try library.addWordPrompt(title: file.deletingPathExtension().lastPathComponent, markdown: body)
+        precondition(Library(url: storage).items.contains(prompt))
+
+        let skills = WorkflowPackageLibrary(root: run.appendingPathComponent("Workflows"))
+        let source = try WorkflowImportSource(fixtures.appendingPathComponent("中文 技能.md"))
+        let candidates = try skills.candidates(at: source.directory)
+        precondition(candidates.map(\.name) == ["standalone-skill"])
+        let installed = try skills.store(candidates[0], standalone: source.temporary)
+        precondition(try! String(contentsOf: installed.directory.appendingPathComponent("SKILL.md"), encoding: .utf8).contains("保留单文件技能正文。"))
+        for dir in ["Codex", "Harness"] {
+            let root = run.appendingPathComponent(dir)
+            try WorkflowDeployment.install(source: installed.directory, slug: installed.name, root: root, recognizesFlatFiles: dir == "Harness")
+            precondition(FileManager.default.fileExists(atPath: root.appendingPathComponent("standalone-skill/SKILL.md").path))
+        }
+        print("PASS: Standalone Markdown skill, Word conversion, prompt persistence and dual installation")
     }
 }

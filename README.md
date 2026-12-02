@@ -12,7 +12,7 @@ Windows 包适配当前用户的原生 Codex 和 DeepSeek Harness。Codex 默认
 
 从 Mac 迁移时，在两端的“资料与备份”菜单导出、导入提示词 JSON，保留标题、正文、分类和收藏。工作流请另外复制含 SKILL.md 的完整文件夹，在 Windows 端导入并安装。包内附有 Examples/meeting-brief。Windows 工作台数据保存在 %APPDATA%\PromptDesk。仅针对 macOS 编写的技能脚本仍需要 Windows 可用的实现和依赖。
 
-Windows 的预览 ZIP 可在本地 dist 目录或对应 GitHub Actions 构建的 Artifacts 中取得。当前 EXE 未签名，首次打开可能遇到 SmartScreen 提醒。[Windows 版使用说明](windows/使用说明.txt)
+Windows 的预览 ZIP 在 GitHub Releases 的 Assets 中与 macOS 版并列。当前 EXE 未签名，首次打开可能遇到 SmartScreen 提醒。[下载发布包](../../releases) · [Windows 版使用说明](windows/使用说明.txt)
 
 ### macOS
 
@@ -23,6 +23,9 @@ Windows 的预览 ZIP 可在本地 dist 目录或对应 GitHub Actions 构建的
 **分发状态：当前 PREVIEW 包是未公证测试版。** 本机打开成功不代表网上下载后能直接打开。正式公开发行需 Developer ID 签名和 Apple 公证；项目提供 `release.sh --release`，缺少签名配置时会拒绝生成正式包。测试者请先了解 [Apple 的应用安全检查](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/mac)，本项目不附带关闭安全保护或删除隔离标记的脚本。
 
 ## 使用
+
+- 在「工作流技能」选择单个 .md 技能文件即可导入。文件开头需有 name 和 description。技能引用的脚本和资料请随完整技能文件夹导入。
+- 从「资料与备份 → 导入 Word 为提示词」选择 .docx。工作台用文件名作为提示词标题，离线转换并保存正文。转换保留常见标题、强调、列表、链接和表格，图片以文字占位。旧版 .doc 在 macOS 可直接转换，Windows 可用已安装的 LibreOffice 转换，或先另存为 .docx。
 
 - 新增或编辑提示词；正文支持 Markdown 的标题、粗体、斜体、行内代码、无序列表、引用、链接和代码块预览。编辑与复制保留原始文本；预览不执行 HTML，不下载远程图片。
 - 按住分类上下拖动，松开保存；也可右键上移、下移。
@@ -77,6 +80,8 @@ Windows ZIP 可在 Windows、macOS 或 Linux 上构建。构建机需要 Node.js
 
 ~~~sh
 npm ci --prefix windows/build-tools --ignore-scripts
+npm ci --prefix importer --ignore-scripts
+node --test importer/word.test.mjs
 node --test windows/store.test.cjs windows/skills.test.cjs
 python windows/build.py --arch x64
 python windows/build.py --arch arm64

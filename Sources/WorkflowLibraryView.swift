@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 private enum WorkflowTool: String, CaseIterable {
     case codex = "Codex"
@@ -125,7 +126,7 @@ struct WorkflowLibraryView: View {
             HStack {
                 Label("工作流技能", systemImage: "folder").font(.title2.weight(.semibold))
                 Spacer()
-                Button("导入技能文件夹…", action: chooseFolder).disabled(busy || editingName)
+                Button("导入技能…", action: chooseSkill).disabled(busy || editingName)
             }.padding(18)
             Divider()
             HStack(spacing: 0) {
@@ -143,7 +144,7 @@ struct WorkflowLibraryView: View {
                     ContentUnavailableView {
                         Label("导入你的工作流", systemImage: "folder.badge.plus")
                     } description: {
-                        Text("选择含 SKILL.md 的文件夹，或选择包含多个技能的上一级文件夹。")
+                        Text("选择 .md 技能文件、技能文件夹，或包含多个技能的上一级目录。")
                     }
                 }
             }
@@ -316,39 +317,42 @@ struct WorkflowLibraryView: View {
         }
     }
 
-    private func chooseFolder() {
+    private func chooseSkill() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
-        panel.canChooseFiles = false
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = [.folder, UTType(filenameExtension: "md") ?? .plainText]
         panel.allowsMultipleSelection = false
         panel.prompt = "导入"
-        panel.message = "选择技能文件夹，或选择包含多个技能文件夹的上一级目录。"
+        panel.message = "选择 .md 技能文件、技能文件夹，或包含多个技能的上一级目录。"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let library = self.library
         perform {
-            let candidates = try await Task.detached { try library.candidates(at: url) }.value
+            let source = try WorkflowImportSource(url)
+            let candidates = try await Task.detached { try library.candidates(at: source.directory) }.value
             let known = Set(packages.map(\.name))
             let collisions = candidates.map(\.name).filter(known.contains)
             if collisions.isEmpty {
-                try await store(candidates, replacing: [])
+                try await store(candidates, replacing: [], source: source)
             } else {
                 confirmation = WorkflowConfirmation(title: "更新库中的同名技能？",
                     detail: collisions.joined(separator: "、") + "\n安装过的工具可在详情中更新到这个版本。",
                     actionLabel: "导入并更新", destructive: false) {
-                        perform { try await store(candidates, replacing: Set(collisions)) }
+                        perform { try await store(candidates, replacing: Set(collisions), source: source) }
                     }
             }
         }
     }
 
-    @MainActor private func store(_ candidates: [WorkflowPackage], replacing names: Set<String>) async throws {
+    @MainActor private func store(_ candidates: [WorkflowPackage], replacing names: Set<String>, source: WorkflowImportSource) async throws {
+        defer { withExtendedLifetime(source) {} }
         let library = self.library
         let result = await Task.detached {
             var stored: [String] = []
             var errors: [String] = []
             for candidate in candidates {
                 do {
-                    let item = try library.store(candidate, replace: names.contains(candidate.name))
+                    let item = try library.store(candidate, replace: names.contains(candidate.name), standalone: source.temporary)
                     stored.append(item.name)
                 } catch { errors.append("\(candidate.name) · \(error.localizedDescription)") }
             }
